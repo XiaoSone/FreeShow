@@ -791,6 +791,14 @@ export class PowerPointPackage {
 
                     const pPrL = getValue(pL[i] ? pL[i] : pL[0], "a:lstStyle", `a:lvl${lvl}pPr`)
                     const pPrM = getValue(pM[i] ? pM[i] : pM[0], "a:lstStyle", `a:lvl${lvl}pPr`)
+                    // the a:lvlNpPr NODE of the layout/master list style. getValue() descends one level per
+                    // path segment and returns the CHILDREN of the last node, so pPrL/pPrM above hold the
+                    // children (a:defRPr, a:lnSpc, ...) — which is what the run/bullet styling consumes —
+                    // but the paragraph attributes (algn, marL, indent) live on the a:lvlNpPr node itself.
+                    // Reading them off pPrL returned "" for every paragraph, so alignment inherited from a
+                    // layout placeholder (the common case: slides carry no algn of their own) was lost.
+                    const lvlPrL = getValue(shape.layoutShape, "p:txBody", "a:lstStyle").find((n: any) => n?.[`a:lvl${lvl}pPr`])
+                    const lvlPrM = getValue(shape.masterShape, "p:txBody", "a:lstStyle").find((n: any) => n?.[`a:lvl${lvl}pPr`])
                     let tx = getValue(shape.txStyles, `a:lvl${lvl}pPr`)
                     if (!tx.length) tx = getValue(shape.txStyles, "a:defPPr")
 
@@ -820,7 +828,7 @@ export class PowerPointPackage {
                             rs.push(br)
                         }
                     })
-                    const algn = getAttribute(line, "algn", "a:pPr") || getAttribute(pPr, "algn") || getAttribute(pPrL, "algn") || getAttribute(pPrM, "algn") || getAttribute(tx, "algn") || (svgText ? "ctr" : "")
+                    const algn = getAttribute(line, "algn", "a:pPr") || getAttribute(pPr, "algn") || getAttribute(lvlPrL, "algn") || getAttribute(lvlPrM, "algn") || getAttribute(tx, "algn") || (svgText ? "ctr" : "")
 
                     if (i === 0) hasText = false
                     if (rs.length) hasText = true
