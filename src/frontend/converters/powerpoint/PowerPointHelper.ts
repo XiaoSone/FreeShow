@@ -712,7 +712,7 @@ export class PowerPointPackage {
             let blEm = Number(baseline) / 100000
 
             let style = ""
-            style += `font-family: ${typeface ? typeface + ", " : ""}Calibri;`
+            style += `font-family: ${typeface ? cssFamily(typeface) + ", " : ""}Calibri;`
             style += `font-size: ${round(fontSizePx * (blEm ? 0.6 : 1))}px;`
             if (letterSpacing) style += `letter-spacing: ${letterSpacing}px;`
             if (isBold) style += "font-weight: bold;"
@@ -806,7 +806,7 @@ export class PowerPointPackage {
             const rawPadRight = indent < 0 ? round(emuToPixels(Math.abs(indent)) * (ctx.scale.x ?? 1)) : 16
             const padRight = !rawPadRight || rawPadRight < 8 ? 16 : rawPadRight
 
-            let style = `font-family: ${buFont ? buFont + ", " : ""}Calibri;font-size: ${buFontSizePx}px;color: ${buClr};padding-left: ${padLeft}px;padding-right: ${padRight}px;`
+            let style = `font-family: ${buFont ? cssFamily(buFont) + ", " : ""}Calibri;font-size: ${buFontSizePx}px;color: ${buClr};padding-left: ${padLeft}px;padding-right: ${padRight}px;`
             style += getShadowStyle(firstRun.effects)
             if (firstRun.attr("b") === "1") style += "font-weight: bold;"
             if (firstRun.attr("i") === "1") style += "font-style: italic;"
@@ -1483,7 +1483,7 @@ export class PowerPointPackage {
                         ""
 
                     let style = `color: ${color};font-size: ${fontSize}px;`
-                    if (typeface && !typeface.startsWith("+")) style += `font-family: ${typeface}, Calibri;`
+                    if (typeface && !typeface.startsWith("+")) style += `font-family: ${cssFamily(typeface)}, Calibri;`
                     if (background) style += `background-color: ${background};`
                     if (isBold) style += "font-weight: bold;"
                     if (algn === "l") style += "text-align: left;"
@@ -1957,6 +1957,15 @@ function getBulletValue(type: string, index: number) {
 
 function escapeHtml(text: string) {
     return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+}
+
+// Quote a font family for use in a CSS font-family list.
+// PowerPoint typeface names are free text and may contain characters that are invalid in an unquoted CSS
+// custom-ident, e.g. "Example Serif (Display)" (parentheses) or names with commas / leading digits.
+// Unquoted, the whole `font-family` declaration is dropped by the browser and the text renders in the
+// inherited font. Quoting as a CSS string (escaping \ and ") is always valid and matches the same face.
+function cssFamily(name: string) {
+    return `"${name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
 }
 
 const colorTypes = ["a:srgbClr", "a:schemeClr", "a:sysClr", "a:prstClr", "a:scrgbClr", "a:hslClr"]
