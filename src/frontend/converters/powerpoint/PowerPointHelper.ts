@@ -678,7 +678,7 @@ export class PowerPointPackage {
             let blEm = Number(baseline) / 100000
 
             let style = ""
-            style += `font-family: ${typeface ? typeface + ", " : ""}Calibri;`
+            style += `font-family: ${typeface ? cssFamily(typeface) + ", " : ""}Calibri;`
             style += `font-size: ${fontSizePx * (blEm ? 0.6 : 1)}px;`
             if (letterSpacing) style += `letter-spacing: ${letterSpacing}px;`
             if (isBold) style += "font-weight: bold;"
@@ -766,7 +766,7 @@ export class PowerPointPackage {
             const rawPadRight = indent < 0 ? round(emuToPixels(Math.abs(indent)) * (ctx.scale.x ?? 1)) : 16
             const padRight = !rawPadRight || rawPadRight < 8 ? 16 : rawPadRight
 
-            let style = `font-family: ${buFont ? buFont + ", " : ""}Calibri;font-size: ${buFontSizePx}px;color: ${buClr};padding-left: ${padLeft}px;padding-right: ${padRight}px;`
+            let style = `font-family: ${buFont ? cssFamily(buFont) + ", " : ""}Calibri;font-size: ${buFontSizePx}px;color: ${buClr};padding-left: ${padLeft}px;padding-right: ${padRight}px;`
             style += getShadowStyle(firstRunRPr, pPrL, pPrM, tx)
             if (getPrioritizedStyle(firstRun, pPrL, pPrM, tx, "b") === "1") style += "font-weight: bold;"
             if (getPrioritizedStyle(firstRun, pPrL, pPrM, tx, "i") === "1") style += "font-style: italic;"
@@ -1744,6 +1744,15 @@ function findMatchingPlaceholder(source: TempShape | null, targetShapes: TempSha
     const isBody = type === "body" || type === "subTitle"
 
     return (source.phIdx ? targetShapes.find((t) => t.isPlaceholder && t.phIdx === source.phIdx) : null) || (source.phType ? targetShapes.find((t) => t.isPlaceholder && t.phType === source.phType) : null) || (isTitle ? targetShapes.find((t) => t.isPlaceholder && (t.phType === "title" || t.phType === "ctrTitle" || t.phIdx === "0")) : null) || (isBody ? targetShapes.find((t) => t.isPlaceholder && (t.phType === "body" || t.phType === "subTitle" || t.phIdx === "1")) : null) || null
+}
+
+// Quote a font family for use in a CSS font-family list.
+// PowerPoint typeface names are free text and may contain characters that are invalid in an unquoted CSS
+// custom-ident, e.g. "Example Serif (Display)" (parentheses) or names with commas / leading digits.
+// Unquoted, the whole `font-family` declaration is dropped by the browser and the text renders in the
+// inherited font. Quoting as a CSS string (escaping \\ and ") is always valid and matches the same face.
+function cssFamily(name: string) {
+    return `"${name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
 }
 
 function resolveColor(solidFill: any[], colors: { [key: string]: any }[], { lumMod, lumOff }: { lumMod?: string; lumOff?: string } = {}) {
