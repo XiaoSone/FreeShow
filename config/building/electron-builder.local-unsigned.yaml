@@ -1,0 +1,47 @@
+# Unsigned Windows build. Keep test fixtures and diagnostics out of the installer.
+appId: app.freeshow
+productName: FreeShow
+artifactName: FreeShow-${version}-${arch}.${ext}
+
+files:
+    - build/electron/**
+    - build/types/**
+    - public/**
+    - "!node_modules/@napi-rs"
+    - "!**/node_modules/*/{CHANGELOG*,README*,test*,example*,docs}"
+    - "!**/node_modules/*/{*.d.ts,*.ts,*.map}"
+    - "!**/node_modules/{@types,typescript}/**"
+    - "!**/node_modules/**/*.{pdb,iobj,ipdb,obj,lib,exp,a,o,c,cc,cpp,h,hpp,gyp*,vcxproj*,filters,sln}"
+    - "!**/node_modules/**/prebuild/node-v*"
+    - "!**/node_modules/grandiose/ndi/**"
+    - "!**/node_modules/osr-capture/**/on12_harness.exe"
+
+extraResources:
+    - from: node_modules/slideshow/
+      to: slideshow
+      filter:
+          - connector-*
+
+win:
+    target: NSIS
+    icon: build/public/icon.png
+    files:
+        - "!src/**/*.test.ts"
+        - "!e2e_build_check.js"
+        - "!e2e_out.txt"
+        - "!**/*.pptx"
+        - "!**/node_modules/openmediatransport/lib/{macos,linux-*,win-arm64}/**"
+    asarUnpack:
+        - "**/node_modules/macadam/**/*.node"
+        - "**/node_modules/libspotifyctl/**/*"
+        - "**/node_modules/openmediatransport/**"
+        - "**/node_modules/sherpa-onnx-*/**"
+
+# `publish: null` = do not publish (in a config file the value must be null; "never" is only a CLI flag)
+publish: null
+
+# Do not let electron-builder recompile native modules: this machine has no Visual Studio, and the
+# .node binaries for Electron 37.10 x64 were taken from the official 1.6.7 install (identical source,
+# identical package versions — verified file-by-file). Rebuilding would fail with node-gyp error
+# "Could not find any Visual Studio installation".
+npmRebuild: false
