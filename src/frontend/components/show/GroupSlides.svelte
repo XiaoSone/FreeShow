@@ -73,8 +73,10 @@
     $: detailColumns = $slidesOptions.groupColumns ?? (columns < 4 ? columns : Math.min(columns + 1, 10))
     $: marks = sectionRuns(
         current.map((i) => layoutSlides[i].sectionLabel),
-        detailColumns
+        detailColumns,
+        title + 1
     )
+    $: liveMark = marks[liveIndex - title]
     $: marked = editing || marks.some(Boolean)
     $: zoomHint = translateText("show.group_zoom", $dictionary)
 
@@ -122,6 +124,9 @@
     <div class="group-heading">
         <strong>{name === "." ? "" : name}</strong>
         <span>{title + 1} – {current[current.length - 1] + 1}</span>
+        {#if liveMark && !editing}
+            <div class="live-label"><SectionMark label={liveMark.label} compact /></div>
+        {/if}
         <GroupDivider {height} {overviewHeight} bind:preview />
         <div class="zoom" title={zoomHint}>
             <button disabled={detailColumns >= 10} aria-label={translateText("actions.zoomOut", $dictionary)} on:click={() => zoom(detailColumns + 1)}>−</button>
@@ -207,7 +212,7 @@
         padding: 2px;
     }
     .marker {
-        height: 42px;
+        height: 40px;
         display: flex;
         flex-direction: column;
         justify-content: flex-end;
@@ -244,6 +249,10 @@
         border-block: 1px solid var(--primary-lighter);
         font-size: 0.9em;
         font-variant-numeric: tabular-nums;
+    }
+    .live-label {
+        min-width: 0;
+        max-width: 24%;
     }
     .zoom {
         display: flex;

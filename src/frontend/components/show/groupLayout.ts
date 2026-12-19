@@ -11,16 +11,24 @@ export function groupLayout(slides: SlideData[]) {
     return groups
 }
 
-// A new row needs its own caption, even when a section wraps onto that row.
-export function sectionRuns(labels: (string | undefined)[], columns: number) {
+// The section's page range stays the same when zooming changes the row breaks.
+export function sectionRuns(labels: (string | undefined)[], columns: number, firstPage = 1) {
+    let last = -1
+    let range = ""
     return labels.map((label, i) => {
         if (!label) return null
+        if (i > last) {
+            last = i
+            while (labels[last + 1] === label) last++
+            range = last > i ? `${firstPage + i}–${firstPage + last}` : ""
+        }
         const continued = labels[i - 1] === label
         return {
             label,
+            range,
             start: !continued || i % columns === 0,
             continuation: continued && i % columns === 0,
-            end: labels[i + 1] !== label || (i + 1) % columns === 0
+            end: i === last || (i + 1) % columns === 0
         }
     })
 }

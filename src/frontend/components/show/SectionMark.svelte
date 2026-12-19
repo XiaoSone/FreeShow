@@ -7,16 +7,22 @@
     export let end = true
     export let continuation = false
     export let sample = false
+    export let compact = false
+    export let range = ""
 
     $: preset = sectionPresets.includes(label)
     $: text = preset ? $dictionary.groups?.[label] || label : label.replace(/^custom:/, "")
 </script>
 
-<div class="mark" class:start class:end class:sample data-style={preset ? label : "custom"} title={text}>
+<div class="mark" class:start class:end class:sample class:compact data-style={preset ? label : "custom"} title={range ? text + " · " + range : text}>
     {#if start}
-        <div class="caption">{continuation ? "↳ " : ""}{text}</div>
+        <div class="caption">
+            {#if continuation}<span aria-hidden="true">↳</span>{/if}
+            <span class="name">{text}</span>
+            {#if range}<span class="range">{range}</span>{/if}
+        </div>
     {/if}
-    <div class="strip"></div>
+    {#if !compact}<div class="strip"></div>{/if}
 </div>
 
 <style>
@@ -25,35 +31,58 @@
         --cap-length: 8px;
         --pattern: repeating-linear-gradient(90deg, var(--ink) 0 16px, transparent 16px 19px, var(--ink) 19px 23px, transparent 23px 26px);
         margin-inline: -2px;
-        padding-top: 3px;
         padding-bottom: var(--cap-length);
         font-size: 0.82rem;
         font-weight: 600;
     }
     .caption {
-        overflow: hidden;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        width: fit-content;
+        max-width: 100%;
+        padding: 0 8px;
+        line-height: 21px;
+        background: var(--ink);
+        color: #101926;
+        border-radius: 5px 5px 0 0;
         white-space: nowrap;
+    }
+    .name {
+        overflow: hidden;
         text-overflow: ellipsis;
-        line-height: 19px;
-        text-align: start;
-        padding-inline: 2px;
+    }
+    .range {
+        border-inline-start: 1px solid rgb(16 25 38 / 32%);
+        padding-inline-start: 5px;
+        font-size: 0.86em;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+    }
+    .compact {
+        margin: 0;
+        padding: 0;
+    }
+    .compact .caption {
+        border-radius: 5px;
     }
     .strip {
         position: relative;
         background: var(--pattern);
-        height: 8px;
+        height: 6px;
     }
     .start:not(.sample) .strip::before,
     .end:not(.sample) .strip::after {
         content: "";
         position: absolute;
         inset-block: 0 calc(-1 * var(--cap-length));
-        width: 4px;
+        width: 3px;
         background: var(--ink);
     }
     .start .strip::before {
         inset-inline-start: 0;
-        border-start-start-radius: 3px;
+        border-end-start-radius: 2px;
+        border-end-end-radius: 2px;
     }
     .end .strip::after {
         inset-inline-end: 0;
@@ -66,7 +95,6 @@
         margin-inline-end: 2px;
     }
     .start .strip {
-        border-start-start-radius: 3px;
         border-end-start-radius: 3px;
     }
     .end .strip {
@@ -78,10 +106,14 @@
         padding: 0;
     }
     .sample .caption {
-        text-align: center;
+        margin: auto;
+        color: inherit;
+        background: transparent;
+        padding: 0 3px;
     }
     .sample .strip {
-        height: 6px;
+        height: 4px;
+        border-radius: 2px;
     }
     [data-style="intro"] {
         --ink: #5bd7a2;

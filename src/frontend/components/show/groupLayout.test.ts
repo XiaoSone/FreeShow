@@ -34,4 +34,12 @@ describe("section markings above the thumbnails", () => {
         expect(wrapped.map((m) => m?.end)).toEqual([false, false, true, false, false, true, false, true])
         expect(sectionRuns(labels, 8).filter((m) => m?.start)).toHaveLength(1)
     })
+
+    it("shows the full absolute range across rows without merging repeated sections", () => {
+        const labels = [undefined, "verse", "verse", "verse", "chorus", "verse", "verse"]
+        const ranges = ["", "11–13", "11–13", "11–13", "", "15–16", "15–16"]
+        for (const columns of [2, 3, 7]) {
+            expect(sectionRuns(labels, columns, 10).map((m) => m?.range || "")).toEqual(ranges)
+        }
+    })
 })
