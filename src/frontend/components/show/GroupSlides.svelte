@@ -39,6 +39,8 @@
     $: locked = isLocked || !!titleSlide?.locked
     $: if (editing && (locked || title !== editTitle)) editGroup(null)
     $: selection = current.filter((i) => i >= Math.min(anchor, last) && i <= Math.max(anchor, last))
+    $: firstLabel = layoutSlides[selection[0]]?.sectionLabel
+    $: selectedLabel = firstLabel && selection.every((i) => layoutSlides[i]?.sectionLabel === firstLabel) ? firstLabel : undefined
 
     function editGroup(start: number | null) {
         editTitle = start
@@ -141,7 +143,7 @@
         {/if}
     </div>
     {#if editing}
-        <SectionToolbar indexes={selection} apply={applyLabel} />
+        <SectionToolbar indexes={selection} {selectedLabel} apply={applyLabel} />
     {/if}
     <div class="detail" bind:this={detail} bind:clientHeight={detailHeight} style="grid-template-columns: repeat({detailColumns}, minmax(0, 1fr));">
         {#each current as i, position (i)}
@@ -230,7 +232,9 @@
         box-shadow: inset 0 0 0 2px var(--accent);
     }
     .pick[aria-pressed="true"] {
-        box-shadow: inset 0 0 0 3px var(--accent);
+        border-radius: 5px;
+        box-shadow: inset 0 0 0 2px var(--accent);
+        background: color-mix(in srgb, var(--accent) 9%, transparent);
     }
     .tile > :global(.main) {
         width: 100% !important;
@@ -249,6 +253,7 @@
         border-block: 1px solid var(--primary-lighter);
         font-size: 0.9em;
         font-variant-numeric: tabular-nums;
+        container-type: inline-size;
     }
     .live-label {
         min-width: 0;
@@ -256,7 +261,13 @@
     }
     .zoom {
         display: flex;
+        border-radius: 6px;
+        overflow: hidden;
         gap: 1px;
+    }
+    .zoom button {
+        min-width: 28px;
+        border-radius: 0;
     }
     .group-heading button {
         background: var(--primary-lighter);
@@ -269,15 +280,16 @@
         white-space: nowrap;
     }
     .group-heading button:hover {
-        background: var(--focus);
+        background: color-mix(in srgb, var(--primary-lighter) 85%, var(--text));
     }
     .group-heading button:disabled {
         opacity: 0.45;
         cursor: default;
     }
     .toggle[aria-pressed="true"] {
-        background: var(--secondary);
-        color: var(--secondary-text);
+        background: var(--accent);
+        color: #101926;
+        font-weight: 600;
     }
     strong {
         white-space: nowrap;
@@ -294,5 +306,16 @@
         font-weight: bold;
         border-inline-start: 3px solid var(--output);
         padding-inline-start: 8px;
+    }
+    @container (max-width: 600px) {
+        .group-heading > span:not(.progress) {
+            display: none;
+        }
+    }
+    @container (max-width: 420px) {
+        .live-label,
+        .zoom {
+            display: none;
+        }
     }
 </style>

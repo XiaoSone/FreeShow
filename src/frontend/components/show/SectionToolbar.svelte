@@ -6,6 +6,7 @@
     import SectionMark from "./SectionMark.svelte"
 
     export let indexes: number[]
+    export let selectedLabel: string | undefined
     export let apply: (label?: string) => void
     let custom = ""
     $: disabled = !indexes.length
@@ -13,15 +14,8 @@
 </script>
 
 <div class="section-toolbar">
-    <span class="selection">
-        {#if disabled}
-            <T id="show.section_select" />
-        {:else}
-            {indexes[0] + 1}{indexes.length > 1 ? " – " + (indexes[indexes.length - 1] + 1) : ""}
-        {/if}
-    </span>
     {#each sectionPresets as label}
-        <button type="button" {disabled} data-section={label} on:click={() => apply(label)}>
+        <button type="button" {disabled} data-section={label} aria-pressed={label === selectedLabel} on:click={() => apply(label)}>
             <SectionMark {label} sample />
         </button>
     {/each}
@@ -30,23 +24,42 @@
         <button type="submit" disabled={disabled || !custom.trim()} aria-label={hint}>✓</button>
     </form>
     <button type="button" {disabled} data-section="clear" on:click={() => apply()}><T id="show.section_clear" /></button>
+    <span class="selection" aria-live="polite">
+        {#if disabled}
+            <T id="show.section_select" />
+        {:else}
+            <strong>#{indexes[0] + 1}{indexes.length > 1 ? "–" + (indexes[indexes.length - 1] + 1) : ""}</strong>
+        {/if}
+    </span>
 </div>
 
 <style>
     .section-toolbar {
         display: flex;
         align-items: center;
-        gap: 5px;
-        padding: 5px 10px;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 7px 12px;
         background: var(--primary-darkest);
         flex: 0 0 auto;
-        overflow-x: auto;
+        max-height: 35%;
+        overflow-y: auto;
         white-space: nowrap;
         font-size: 0.84em;
     }
     .selection {
+        flex: 1 1 23em;
+        line-height: 1.6;
+        white-space: normal;
+        opacity: 0.85;
         font-variant-numeric: tabular-nums;
-        margin-inline-end: 4px;
+        margin-inline-start: 4px;
+    }
+    strong {
+        background: var(--accent);
+        color: #101926;
+        border-radius: 4px;
+        padding: 2px 8px;
     }
     button,
     input {
@@ -54,7 +67,7 @@
         color: inherit;
         background: var(--primary-lighter);
         border: none;
-        border-radius: 5px;
+        border-radius: 6px;
         padding: 4px 9px;
         height: 35px;
     }
@@ -63,19 +76,32 @@
         min-width: 42px;
     }
     button:disabled {
-        opacity: 0.55;
+        opacity: 0.65;
         cursor: default;
     }
-    button:enabled:hover {
-        background: var(--focus);
-        box-shadow: inset 0 0 0 1px currentColor;
+    button:enabled:hover,
+    button:focus-visible,
+    input:focus-visible {
+        box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    button[aria-pressed="true"] {
+        box-shadow: inset 0 0 0 2px var(--accent);
+        background: color-mix(in srgb, var(--accent) 18%, var(--primary-lighter));
     }
     form {
         display: flex;
-        gap: 2px;
+        gap: 1px;
+        margin-inline-start: 4px;
+    }
+    form button {
+        min-width: 32px;
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
     }
     input {
         width: 8em;
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
         user-select: text;
     }
     input::placeholder {
