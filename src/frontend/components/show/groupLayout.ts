@@ -10,3 +10,19 @@ export function groupLayout(slides: SlideData[]) {
     })
     return groups
 }
+
+// A new row needs its own caption, even when a section wraps onto that row.
+export function sectionRuns(labels: (string | undefined)[], columns: number) {
+    return labels.map((label, i) => {
+        if (!label) return null
+        const continued = labels[i - 1] === label
+        return {
+            label,
+            start: !continued || i % columns === 0,
+            continuation: continued && i % columns === 0,
+            end: labels[i + 1] !== label || (i + 1) % columns === 0
+        }
+    })
+}
+
+export const sectionPresets = ["intro", "verse", "pre_chorus", "chorus", "bridge", "break", "outro", "tag"]

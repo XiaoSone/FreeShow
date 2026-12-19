@@ -519,7 +519,7 @@
                     </Center>
                 {:else if splitGroups}
                     {#key [showId, activeLayout].join(":")}
-                        <GroupSlides {showId} show={currentShow} {layoutSlides} {activeSlides} {endIndex} {altKeyPressed} {slideClick} columns={$slidesOptions.columns} />
+                        <GroupSlides {showId} show={currentShow} {layoutSlides} {activeSlides} {endIndex} {altKeyPressed} {slideClick} {isLocked} columns={$slidesOptions.columns} />
                     {/key}
                 {:else}
                     <div class="grid" style={$focusMode ? "" : "padding-bottom: 60px;"}>

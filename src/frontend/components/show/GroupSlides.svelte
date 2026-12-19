@@ -1,12 +1,16 @@
 <script lang="ts">
     import { tick, type ComponentProps } from "svelte"
     import type { Show, SlideData } from "../../../types/Show"
-    import { dictionary, slidesOptions } from "../../stores"
+    import { activeShow, dictionary, slidesOptions } from "../../stores"
     import { translateText } from "../../utils/language"
+    import { history } from "../helpers/history"
     import { getGroupName } from "../helpers/show"
+    import T from "../helpers/T.svelte"
     import Slide from "../slide/Slide.svelte"
     import GroupDivider from "./GroupDivider.svelte"
-    import { groupLayout } from "./groupLayout"
+    import { groupLayout, sectionRuns } from "./groupLayout"
+    import SectionMark from "./SectionMark.svelte"
+    import SectionToolbar from "./SectionToolbar.svelte"
 
     export let showId: string
     export let show: Show
@@ -14,6 +18,7 @@
     export let activeSlides: ComponentProps<Slide>["output"][]
     export let columns: number
     export let endIndex: number | null
+    export let isLocked: boolean
     export let altKeyPressed: boolean
     export let slideClick: (event: MouseEvent, index: number) => void
 
@@ -22,10 +27,39 @@
     $: titles = groups.map((group) => group[0])
     $: liveIndex = activeSlides.findIndex((output) => output && !output.cached)
     $: index = liveIndex >= 0 ? liveIndex : activeSlides.findIndex(Boolean)
-    $: current = groups.find((group) => group.includes(index)) || groups[0]
+    let editTitle: number | null = null
+    let anchor = -1
+    let last = -1
+    let selecting = false
+    $: editing = editTitle !== null
+    $: current = groups.find((group) => group.includes(editTitle ?? index)) || groups[0]
     $: title = current[0]
     $: titleSlide = show.slides[layoutSlides[title].id]
     $: name = getGroupName({ show, showId }, layoutSlides[title].id, titleSlide?.group, title)
+    $: locked = isLocked || !!titleSlide?.locked
+    $: if (editing && (locked || title !== editTitle)) editGroup(null)
+    $: selection = current.filter((i) => i >= Math.min(anchor, last) && i <= Math.max(anchor, last))
+
+    function editGroup(start: number | null) {
+        editTitle = start
+        anchor = last = -1
+        selecting = false
+    }
+
+    function select(i: number, extend: boolean) {
+        if (!extend || anchor < 0) anchor = i
+        last = i
+    }
+
+    function applyLabel(label?: string) {
+        if (!editing || locked || $activeShow?.id !== showId || !selection.length) return
+        if (selection.some((i) => show.slides[layoutSlides[i].id]?.locked)) return
+        if (selection.some((i) => layoutSlides[i].sectionLabel !== label)) {
+            history({ id: "SHOW_LAYOUT", newData: { key: "sectionLabel", data: label, indexes: selection } })
+        }
+        anchor = last = -1
+    }
+
     let overview: HTMLDivElement
     let detail: HTMLDivElement
     let width = 0
@@ -37,6 +71,11 @@
     // Leave room for two rows of 16:9 titles and their labels at normal zoom.
     $: titleWidth = Math.max(148, (height * 0.24 - 42) * (16 / 9))
     $: detailColumns = $slidesOptions.groupColumns ?? (columns < 4 ? columns : Math.min(columns + 1, 10))
+    $: marks = sectionRuns(
+        current.map((i) => layoutSlides[i].sectionLabel),
+        detailColumns
+    )
+    $: marked = editing || marks.some(Boolean)
     $: zoomHint = translateText("show.group_zoom", $dictionary)
 
     function zoom(value?: number) {
@@ -46,7 +85,8 @@
     // Only scroll the pane that needs to move. Avoid moving the title grid
     // on each lyric change, or scrolling the outer show and its header.
     $: if (overview && preview === undefined) reveal(overview, title, columns, width, overviewHeight)
-    $: if (detail && preview === undefined) reveal(detail, index, detailColumns, width, detailHeight)
+    $: if (detail && preview === undefined && !editing) reveal(detail, index, detailColumns, width, detailHeight)
+    $: if (detail && editing && title === editTitle) detail.scrollTop = 0
     async function reveal(pane: HTMLElement, target: number, ..._size: number[]) {
         await tick()
         if (target < 0) {
@@ -63,13 +103,18 @@
     }
 </script>
 
+<svelte:window on:pointerup={() => (selecting = false)} on:pointercancel={() => (selecting = false)} on:blur={() => (selecting = false)} />
+
 <div class="group-panes" bind:clientWidth={width} bind:clientHeight={height}>
     <div class="overview" bind:this={overview} bind:clientHeight={overviewHeight} style="grid-template-columns: repeat({columns}, minmax(0, 1fr));{split !== undefined ? 'flex-basis: ' + split + '%;max-height: 74%;' : ''}">
         {#each titles as i (i)}
             {@const slide = layoutSlides[i]}
             {#if show.slides[slide.id]}
                 <div class="tile" class:current={i === title} data-slide-index={i} style="max-width: {titleWidth}px">
-                    <Slide {showId} {show} slide={show.slides[slide.id]} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} {endIndex} {columns} {altKeyPressed} centerPreview on:click={(e) => slideClick(e, i)} />
+                    <Slide {showId} {show} slide={show.slides[slide.id]} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} {endIndex} {columns} {altKeyPressed} centerPreview on:click={(e) => !editing && slideClick(e, i)} />
+                    {#if editing}
+                        <button class="pick" aria-label={show.slides[slide.id].group || String(i + 1)} disabled={show.slides[slide.id].locked} on:click={() => editGroup(i)}></button>
+                    {/if}
                 </div>
             {/if}
         {/each}
@@ -83,16 +128,47 @@
             <button aria-label={translateText("actions.resetZoom", $dictionary)} on:click={() => zoom()}>{detailColumns}</button>
             <button disabled={detailColumns <= 2} aria-label={translateText("actions.zoomIn", $dictionary)} on:click={() => zoom(detailColumns - 1)}>+</button>
         </div>
+        <button class="toggle" aria-pressed={editing} disabled={locked} on:click={() => editGroup(editing ? null : title)}>
+            {#if editing}<T id="show.section_done" />{:else}<T id="show.section_labels" />{/if}
+        </button>
         {#if current.includes(liveIndex)}
             <span class="progress" style="--output: {activeSlides[liveIndex]?.color || 'var(--secondary)'}">▶ {liveIndex - title + 1} / {current.length}</span>
         {/if}
     </div>
+    {#if editing}
+        <SectionToolbar indexes={selection} apply={applyLabel} />
+    {/if}
     <div class="detail" bind:this={detail} bind:clientHeight={detailHeight} style="grid-template-columns: repeat({detailColumns}, minmax(0, 1fr));">
-        {#each current as i (i)}
+        {#each current as i, position (i)}
             {@const slide = layoutSlides[i]}
+            {@const mark = marks[position]}
             {#if show.slides[slide.id]}
                 <div class="tile" data-slide-index={i} aria-current={i === liveIndex ? "true" : undefined}>
-                    <Slide {showId} {show} slide={show.slides[slide.id]} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={!!activeSlides[i]} {endIndex} columns={detailColumns} icons {altKeyPressed} centerPreview on:click={(e) => slideClick(e, i)} />
+                    {#if marked}
+                        <div class="marker">
+                            {#if mark}<SectionMark {...mark} />{/if}
+                        </div>
+                    {/if}
+                    <Slide {showId} {show} slide={show.slides[slide.id]} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={!!activeSlides[i]} {endIndex} columns={detailColumns} icons {altKeyPressed} centerPreview on:click={(e) => !editing && slideClick(e, i)} />
+                    {#if editing}
+                        <button
+                            class="pick"
+                            aria-label={String(i + 1)}
+                            aria-pressed={selection.includes(i)}
+                            disabled={show.slides[slide.id].locked}
+                            on:pointerdown={(e) => {
+                                if (e.button !== 0) return
+                                selecting = true
+                                select(i, e.shiftKey)
+                            }}
+                            on:pointerenter={(e) => {
+                                if (selecting && e.buttons === 1) select(i, true)
+                            }}
+                            on:click={(e) => {
+                                if (!e.detail) select(i, e.shiftKey)
+                            }}
+                        ></button>
+                    {/if}
                 </div>
             {/if}
         {/each}
@@ -129,6 +205,27 @@
         flex-direction: column;
         width: 100%;
         padding: 2px;
+    }
+    .marker {
+        height: 42px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding-bottom: 4px;
+    }
+    .pick {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+    }
+    .pick:hover {
+        box-shadow: inset 0 0 0 2px var(--accent);
+    }
+    .pick[aria-pressed="true"] {
+        box-shadow: inset 0 0 0 3px var(--accent);
     }
     .tile > :global(.main) {
         width: 100% !important;
@@ -168,6 +265,10 @@
     .group-heading button:disabled {
         opacity: 0.45;
         cursor: default;
+    }
+    .toggle[aria-pressed="true"] {
+        background: var(--secondary);
+        color: var(--secondary-text);
     }
     strong {
         white-space: nowrap;

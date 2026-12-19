@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { groupLayout } from "./groupLayout"
+import { groupLayout, sectionRuns } from "./groupLayout"
 
 describe("group layout", () => {
     it("keeps slide numbers across repeated groups, disabled slides and standalone titles", () => {
@@ -11,5 +11,27 @@ describe("group layout", () => {
     it("keeps a single song together and handles an empty layout", () => {
         expect(groupLayout([{ id: "intro" }, { id: "verse", parent: "intro" }])).toEqual([[0, 1]])
         expect(groupLayout([])).toEqual([])
+    })
+})
+
+describe("section markings above the thumbnails", () => {
+    it("joins only adjacent identical labels and leaves unmarked slides empty", () => {
+        const marks = sectionRuns([undefined, "verse", "verse", "chorus", undefined, "chorus"], 7)
+        expect(marks[0]).toBeNull()
+        expect(marks[1]).toMatchObject({ label: "verse", start: true, end: false })
+        expect(marks[2]).toMatchObject({ label: "verse", start: false, end: true })
+        expect(marks[3]).toMatchObject({ label: "chorus", start: true, end: true })
+        expect(marks[4]).toBeNull()
+        expect(marks[5]).toMatchObject({ label: "chorus", start: true, end: true, continuation: false })
+    })
+
+    it("restarts the caption on wrapped rows and recalculates after zooming", () => {
+        const labels = Array(8).fill("custom:Verse 2")
+        const wrapped = sectionRuns(labels, 3)
+        expect(wrapped.map((m) => m?.start)).toEqual([true, false, false, true, false, false, true, false])
+        expect(wrapped[2]?.end).toBe(true)
+        expect(wrapped[3]?.continuation).toBe(true)
+        expect(wrapped.map((m) => m?.end)).toEqual([false, false, true, false, false, true, false, true])
+        expect(sectionRuns(labels, 8).filter((m) => m?.start)).toHaveLength(1)
     })
 })
