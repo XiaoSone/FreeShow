@@ -676,6 +676,8 @@
         "group_zoom": "Group thumbnail size",
         "section_level_outer": "Outer level",
         "section_level_inner": "Inner level",
+        "section_join": "Join to previous",
+        "section_join_hint": "Join the selected part to the earlier section with the same label. The band stays whole and continues as an arrow.",
         "grouped": "Grouped view",
         "list": "List view",
         "lyrics": "Lyrics view",

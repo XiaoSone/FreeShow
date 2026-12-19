@@ -8,7 +8,7 @@
     import T from "../helpers/T.svelte"
     import Slide from "../slide/Slide.svelte"
     import GroupDivider from "./GroupDivider.svelte"
-    import { groupLayout, sectionKey, sectionLevels, sectionRuns, sectionValue } from "./groupLayout"
+    import { formatSection, groupLayout, parseSection, sectionJoinTargets, sectionKey, sectionLevels, sectionMarks, sectionValue } from "./groupLayout"
     import SectionMark from "./SectionMark.svelte"
     import SectionToolbar from "./SectionToolbar.svelte"
 
@@ -40,8 +40,14 @@
     $: locked = isLocked || !!titleSlide?.locked
     $: if (editing && (locked || title !== editTitle)) editGroup(null)
     $: selection = current.filter((i) => i >= Math.min(anchor, last) && i <= Math.max(anchor, last))
-    $: firstLabel = sectionValue(layoutSlides[selection[0]], level)
-    $: selectedLabel = firstLabel && selection.every((i) => sectionValue(layoutSlides[i], level) === firstLabel) ? firstLabel : undefined
+    $: firstLabel = parseSection(sectionValue(layoutSlides[selection[0]], level)).label
+    $: selectedLabel = firstLabel && selection.every((i) => parseSection(sectionValue(layoutSlides[i], level)).label === firstLabel) ? firstLabel : undefined
+    $: targets = editing
+        ? sectionJoinTargets(
+              current.map((i) => sectionValue(layoutSlides[i], level)),
+              selection.map((i) => i - title)
+          )
+        : []
 
     function editGroup(start: number | null) {
         editTitle = start
@@ -64,6 +70,20 @@
         anchor = last = -1
     }
 
+    // Join every run that starts in the selection to the earlier run with the same label, or part them again.
+    function applyJoin() {
+        if (!editing || locked || $activeShow?.id !== showId || !targets.length) return
+        if (targets.some((target) => target.indexes.some((i) => show.slides[layoutSlides[title + i].id]?.locked))) return
+        const joining = !targets.every((target) => target.joined)
+        const writes = new Map<string, number[]>()
+        targets.forEach((target) => {
+            const value = formatSection(target.label, joining)
+            writes.set(value, [...(writes.get(value) || []), ...target.indexes.map((i) => title + i)])
+        })
+        writes.forEach((indexes, data) => history({ id: "SHOW_LAYOUT", newData: { key: sectionKey(level), data, indexes } }))
+        anchor = last = -1
+    }
+
     let overview: HTMLDivElement
     let detail: HTMLDivElement
     let width = 0
@@ -77,17 +97,18 @@
     $: detailColumns = $slidesOptions.groupColumns ?? (columns < 4 ? columns : Math.min(columns + 1, 10))
     // one entry per level of sectionLevels, outermost first
     $: marks = sectionLevels.map((level) =>
-        sectionRuns(
+        sectionMarks(
             current.map((i) => sectionValue(layoutSlides[i], level)),
             detailColumns,
             title + 1
         )
     )
+    $: used = marks.map((m) => m.bands.some(Boolean) || m.links.some(Boolean))
     // only the levels in use take height; editing reserves all of them
-    $: rows = marks.map((_, k) => k).filter((k) => editing || marks[k].some(Boolean))
+    $: rows = marks.map((_, k) => k).filter((k) => editing || used[k])
     $: liveMarks = marks
-        .filter((m) => m.some(Boolean))
-        .map((m) => m[liveIndex - title])
+        .filter((_, l) => used[l])
+        .map((m) => m.bands[liveIndex - title])
         .filter(Boolean)
     $: marked = editing || rows.length > 0
     $: zoomHint = translateText("show.group_zoom", $dictionary)
@@ -155,7 +176,7 @@
         {/if}
     </div>
     {#if editing}
-        <SectionToolbar indexes={selection} {selectedLabel} bind:level apply={applyLabel} />
+        <SectionToolbar indexes={selection} {selectedLabel} bind:level canJoin={targets.length > 0} joined={targets.length > 0 && targets.every((target) => target.joined)} apply={applyLabel} join={applyJoin} />
     {/if}
     <div class="detail" bind:this={detail} bind:clientHeight={detailHeight} style="grid-template-columns: repeat({detailColumns}, minmax(0, 1fr));">
         {#each current as i, position (i)}
@@ -165,9 +186,10 @@
                     {#if marked}
                         <div class="marker" style="--rows: {rows.length}">
                             {#each rows as row, r (row)}
-                                {@const band = marks[row][position]}
-                                {#if band}
-                                    <SectionMark mark={band} depth={r} below={rows.length - 1 - r} />
+                                {@const band = marks[row].bands[position]}
+                                {@const link = marks[row].links[position]}
+                                {#if band || link}
+                                    <SectionMark mark={band} {link} depth={r} below={rows.length - 1 - r} />
                                 {:else}
                                     <div class="blank"></div>
                                 {/if}

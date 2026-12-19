@@ -8,10 +8,14 @@
     export let indexes: number[]
     export let selectedLabel: string | undefined
     export let level: number
+    export let canJoin: boolean
+    export let joined: boolean
     export let apply: (label?: string) => void
+    export let join: () => void
     let custom = ""
     $: disabled = !indexes.length
     $: hint = translateText("show.section_custom", $dictionary)
+    $: joinHint = translateText("show.section_join_hint", $dictionary)
 </script>
 
 <div class="section-toolbar">
@@ -31,6 +35,7 @@
         <input bind:value={custom} aria-label={hint} placeholder={hint} maxlength="24" />
         <button type="submit" disabled={disabled || !custom.trim()} aria-label={hint}>✓</button>
     </form>
+    <button type="button" class="join" disabled={!canJoin} aria-pressed={joined} title={joinHint} on:click={join}><span aria-hidden="true">─▶</span> <T id="show.section_join" /></button>
     <button type="button" {disabled} data-section="clear" on:click={() => apply()}><T id="show.section_clear" /></button>
     <span class="selection" aria-live="polite">
         {#if disabled}
@@ -105,6 +110,9 @@
     button[aria-pressed="true"] {
         box-shadow: inset 0 0 0 2px var(--accent);
         background: color-mix(in srgb, var(--accent) 18%, var(--primary-lighter));
+    }
+    .join span {
+        color: var(--accent);
     }
     form {
         display: flex;
