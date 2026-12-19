@@ -168,6 +168,8 @@ export interface Clipboard {
 
 export interface SlidesOptions {
     columns: number
+    groupSplit?: number
+    groupColumns?: number
     mode: "grid" | "simple" | "groups" | "grouped" | "list" | "lyrics" | "text"
 }
 export interface MediaOptions {

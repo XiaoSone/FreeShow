@@ -660,6 +660,8 @@
         "grid": "网格视图",
         "simple": "简单视图",
         "groups": "分组视图",
+        "group_resize": "上下拖动调整分栏，双击恢复默认",
+        "group_zoom": "本组缩略图大小",
         "list": "列表视图",
         "lyrics": "歌词视图",
         "change_view": "修改幻灯片视图",

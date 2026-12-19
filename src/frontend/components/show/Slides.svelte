@@ -8,7 +8,7 @@
     import { loadCustomFonts } from "../helpers/fonts"
     import { history } from "../helpers/history"
     import { encodeFilePath, getExtension } from "../helpers/media"
-    import { getActiveOutputs, refreshOut, setOutput } from "../helpers/output"
+    import { getActiveOutputs, setOutput } from "../helpers/output"
     import { getCachedShow } from "../helpers/show"
     import { checkActionTrigger, getFewestOutputLines, getFewestOutputLinesReveal, getItemWithMostLines, updateOut } from "../helpers/showActions"
     import { _show } from "../helpers/shows"
@@ -20,6 +20,7 @@
     import Autoscroll from "../system/Autoscroll.svelte"
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
+    import GroupSlides from "./GroupSlides.svelte"
     import ShowHeader from "./ShowHeader.svelte"
 
     export let showId: string
@@ -79,9 +80,9 @@
 
     let scrollElem: HTMLElement | undefined
     let offset = -1
-    $: setTimeout(() => updateOffset({ $outputs, showId }))
+    $: setTimeout(() => updateOffset({ $outputs, showId, mode }))
     async function updateOffset(_updater: any) {
-        if (!scrollElem) return
+        if (!scrollElem || splitGroups) return
         if (await hasNewerUpdate("SHOWS_SCROLL_OFFSET", 10)) return
 
         let output = $outputs[activeOutputs[0]]
@@ -493,6 +494,7 @@
     }
 
     $: mode = isLessons ? "grid" : $slidesOptions.mode
+    $: splitGroups = mode === "groups" && !$focusMode && layoutSlides.some((slide) => slide.parent)
 </script>
 
 <!-- TODO: tab enter not woring -->
@@ -500,7 +502,7 @@
 <svelte:window on:keydown={keydown} on:keyup={keyup} on:mousedown={keyup} on:blur={blurred} />
 
 <div class="main" class:padding={!$focusMode} style="display: contents;">
-    <Autoscroll class={$focusMode || isLocked ? "" : "context #shows__close"} {offset} disabled={disableAutoScroll} {shouldSkipSmooth} bind:scrollElem style="display: flex;">
+    <Autoscroll class={$focusMode || isLocked ? "" : "context #shows__close"} offset={splitGroups ? 0 : offset} disabled={disableAutoScroll} {shouldSkipSmooth} bind:scrollElem style="display: flex;">
         <DropArea id="all_slides" selectChildren>
             <DropArea id="slides" hoverTimeout={0} selectChildren>
                 {#if !$focusMode}
@@ -515,6 +517,10 @@
                             <T id="error.no_show" />
                         {/if}
                     </Center>
+                {:else if splitGroups}
+                    {#key [showId, activeLayout].join(":")}
+                        <GroupSlides {showId} show={currentShow} {layoutSlides} {activeSlides} {endIndex} {altKeyPressed} {slideClick} columns={$slidesOptions.columns} />
+                    {/key}
                 {:else}
                     <div class="grid" style={$focusMode ? "" : "padding-bottom: 60px;"}>
                         {#if layoutSlides.length}

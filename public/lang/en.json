@@ -667,6 +667,8 @@
         "grid": "Grid view",
         "simple": "Simple view",
         "groups": "Groups view",
+        "group_resize": "Drag to resize panes. Double-click to reset.",
+        "group_zoom": "Group thumbnail size",
         "grouped": "Grouped view",
         "list": "List view",
         "lyrics": "Lyrics view",
