@@ -2,11 +2,12 @@
     import { dictionary } from "../../stores"
     import { translateText } from "../../utils/language"
     import T from "../helpers/T.svelte"
-    import { sectionPresets } from "./groupLayout"
+    import { sectionLevels, sectionPresets } from "./groupLayout"
     import SectionMark from "./SectionMark.svelte"
 
     export let indexes: number[]
     export let selectedLabel: string | undefined
+    export let level: number
     export let apply: (label?: string) => void
     let custom = ""
     $: disabled = !indexes.length
@@ -14,6 +15,13 @@
 </script>
 
 <div class="section-toolbar">
+    <div class="levels">
+        {#each sectionLevels as option (option)}
+            <button type="button" data-level={option} aria-pressed={option === level} on:click={() => (level = option)}>
+                {#if option}<T id="show.section_level_outer" />{:else}<T id="show.section_level_inner" />{/if}
+            </button>
+        {/each}
+    </div>
     {#each sectionPresets as label}
         <button type="button" {disabled} data-section={label} aria-pressed={label === selectedLabel} on:click={() => apply(label)}>
             <SectionMark {label} sample />
@@ -46,6 +54,16 @@
         overflow-y: auto;
         white-space: nowrap;
         font-size: 0.84em;
+    }
+    .levels {
+        display: flex;
+        border-radius: 6px;
+        overflow: hidden;
+        gap: 1px;
+        margin-inline-end: 2px;
+    }
+    .levels button {
+        border-radius: 0;
     }
     .selection {
         flex: 1 1 23em;

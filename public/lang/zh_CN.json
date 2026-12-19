@@ -667,6 +667,8 @@
         "section_done": "完成标记",
         "group_resize": "上下拖动调整分栏，双击恢复默认",
         "group_zoom": "本组缩略图大小",
+        "section_level_outer": "外层",
+        "section_level_inner": "内层",
         "list": "列表视图",
         "lyrics": "歌词视图",
         "change_view": "修改幻灯片视图",

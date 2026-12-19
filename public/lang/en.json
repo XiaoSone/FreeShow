@@ -674,6 +674,8 @@
         "section_done": "Done labeling",
         "group_resize": "Drag to resize panes. Double-click to reset.",
         "group_zoom": "Group thumbnail size",
+        "section_level_outer": "Outer level",
+        "section_level_inner": "Inner level",
         "grouped": "Grouped view",
         "list": "List view",
         "lyrics": "Lyrics view",

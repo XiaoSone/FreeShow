@@ -373,7 +373,8 @@ export interface Recording {
 
 export interface SlideData {
     id: ID
-    sectionLabel?: string
+    sectionLabel?: string // innermost section label
+    sectionLabel_1?: string // section label wrapping the innermost level
     disabled?: boolean
     parent?: ID // layout ref
     children?: { [key: string]: any } // layout slide

@@ -1,23 +1,24 @@
 <script lang="ts">
     import { dictionary } from "../../stores"
-    import { sectionPresets } from "./groupLayout"
+    import { sectionPresets, type SectionMarkData } from "./groupLayout"
 
-    export let label: string
-    export let start = true
-    export let end = true
-    export let continuation = false
+    export let mark: SectionMarkData | null = null
+    export let label = "" // sample swatches
+    export let depth = 0 // levels drawn above this one
+    export let below = 0 // levels drawn below this one
     export let sample = false
     export let compact = false
-    export let range = ""
 
-    $: preset = sectionPresets.includes(label)
-    $: text = preset ? $dictionary.groups?.[label] || label : label.replace(/^custom:/, "")
+    $: name = mark?.label ?? label
+    $: preset = sectionPresets.includes(name)
+    $: text = preset ? $dictionary.groups?.[name] || name : name.replace(/^custom:/, "")
+    $: range = mark?.range ?? ""
 </script>
 
-<div class="mark" class:start class:end class:sample class:compact data-style={preset ? label : "custom"} title={range ? text + " · " + range : text}>
-    {#if start}
+<div class="mark" class:start={mark?.start} class:end={mark?.end} class:band={!!mark} class:sample class:compact data-style={preset ? name : "custom"} title={range && !sample ? text + " · " + range : text} style="--lead: {depth * 6}px; --cap-length: {below * 28 + 8}px">
+    {#if mark?.start || sample || compact}
         <div class="caption">
-            {#if continuation}<span aria-hidden="true">↳</span>{/if}
+            {#if mark?.continuation}<span aria-hidden="true">↳</span>{/if}
             <span class="name">{text}</span>
             {#if range}<span class="range">{range}</span>{/if}
         </div>
@@ -29,20 +30,25 @@
     .mark {
         --ink: #9aaeff;
         --cap-length: 8px;
+        --lead: 0px;
         --pattern: repeating-linear-gradient(90deg, var(--ink) 0 16px, transparent 16px 19px, var(--ink) 19px 23px, transparent 23px 26px);
+        position: relative;
+        height: 28px;
         margin-inline: -2px;
-        padding-bottom: var(--cap-length);
         font-size: 0.82rem;
         font-weight: 600;
     }
     .caption {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        z-index: 2;
         display: flex;
         align-items: center;
         gap: 5px;
-        width: fit-content;
         max-width: 100%;
         padding: 0 8px;
-        line-height: 21px;
+        line-height: 18px;
         background: var(--ink);
         color: #101926;
         border-radius: 5px 5px 0 0;
@@ -59,25 +65,25 @@
         line-height: 1.1;
         font-variant-numeric: tabular-nums;
     }
-    .compact {
-        margin: 0;
-        padding: 0;
-    }
-    .compact .caption {
-        border-radius: 5px;
-    }
     .strip {
-        position: relative;
-        background: var(--pattern);
+        position: absolute;
+        inset-inline: 0;
+        bottom: 0;
         height: 6px;
     }
-    .start:not(.sample) .strip::before,
-    .end:not(.sample) .strip::after {
+    .band .strip {
+        background: var(--pattern);
+    }
+    .start .strip::before,
+    .end .strip::after {
         content: "";
         position: absolute;
-        inset-block: 0 calc(-1 * var(--cap-length));
         width: 3px;
         background: var(--ink);
+    }
+    .start .strip::before,
+    .end .strip::after {
+        inset-block: 0 calc(-1 * var(--cap-length));
     }
     .start .strip::before {
         inset-inline-start: 0;
@@ -89,10 +95,10 @@
         border-start-end-radius: 3px;
     }
     .start {
-        margin-inline-start: 2px;
+        margin-inline-start: calc(2px + var(--lead));
     }
     .end {
-        margin-inline-end: 2px;
+        margin-inline-end: calc(2px + var(--lead));
     }
     .start .strip {
         border-end-start-radius: 3px;
@@ -101,19 +107,26 @@
         border-start-end-radius: 3px;
         border-end-end-radius: 3px;
     }
-    .sample {
+    .sample,
+    .compact {
+        height: auto;
         margin: 0;
-        padding: 0;
     }
     .sample .caption {
-        margin: auto;
+        position: static;
         color: inherit;
         background: transparent;
         padding: 0 3px;
     }
     .sample .strip {
+        position: static;
         height: 4px;
         border-radius: 2px;
+        background: var(--pattern);
+    }
+    .compact .caption {
+        position: static;
+        border-radius: 5px;
     }
     [data-style="intro"] {
         --ink: #5bd7a2;

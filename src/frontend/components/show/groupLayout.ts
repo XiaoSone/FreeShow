@@ -11,8 +11,29 @@ export function groupLayout(slides: SlideData[]) {
     return groups
 }
 
+// Section labels are stored on the layout slide, one key per nesting level.
+// Level 0 is the innermost band, higher levels wrap the ones below it.
+// They are drawn from the outermost level that is in use.
+export const sectionLevels = [1, 0]
+
+export function sectionKey(level: number) {
+    return level ? "sectionLabel_1" : "sectionLabel"
+}
+
+export function sectionValue(slide: Partial<SlideData> | undefined, level: number) {
+    return level ? slide?.sectionLabel_1 : slide?.sectionLabel
+}
+
+export interface SectionMarkData {
+    label: string
+    range: string
+    start: boolean
+    continuation: boolean
+    end: boolean
+}
+
 // The section's page range stays the same when zooming changes the row breaks.
-export function sectionRuns(labels: (string | undefined)[], columns: number, firstPage = 1) {
+export function sectionRuns(labels: (string | undefined)[], columns: number, firstPage = 1): (SectionMarkData | null)[] {
     let last = -1
     let range = ""
     return labels.map((label, i) => {

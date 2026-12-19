@@ -8,7 +8,7 @@
     import T from "../helpers/T.svelte"
     import Slide from "../slide/Slide.svelte"
     import GroupDivider from "./GroupDivider.svelte"
-    import { groupLayout, sectionRuns } from "./groupLayout"
+    import { groupLayout, sectionKey, sectionLevels, sectionRuns, sectionValue } from "./groupLayout"
     import SectionMark from "./SectionMark.svelte"
     import SectionToolbar from "./SectionToolbar.svelte"
 
@@ -28,6 +28,7 @@
     $: liveIndex = activeSlides.findIndex((output) => output && !output.cached)
     $: index = liveIndex >= 0 ? liveIndex : activeSlides.findIndex(Boolean)
     let editTitle: number | null = null
+    let level = 0 // the nesting level new labels are applied to
     let anchor = -1
     let last = -1
     let selecting = false
@@ -39,11 +40,12 @@
     $: locked = isLocked || !!titleSlide?.locked
     $: if (editing && (locked || title !== editTitle)) editGroup(null)
     $: selection = current.filter((i) => i >= Math.min(anchor, last) && i <= Math.max(anchor, last))
-    $: firstLabel = layoutSlides[selection[0]]?.sectionLabel
-    $: selectedLabel = firstLabel && selection.every((i) => layoutSlides[i]?.sectionLabel === firstLabel) ? firstLabel : undefined
+    $: firstLabel = sectionValue(layoutSlides[selection[0]], level)
+    $: selectedLabel = firstLabel && selection.every((i) => sectionValue(layoutSlides[i], level) === firstLabel) ? firstLabel : undefined
 
     function editGroup(start: number | null) {
         editTitle = start
+        level = 0
         anchor = last = -1
         selecting = false
     }
@@ -56,8 +58,8 @@
     function applyLabel(label?: string) {
         if (!editing || locked || $activeShow?.id !== showId || !selection.length) return
         if (selection.some((i) => show.slides[layoutSlides[i].id]?.locked)) return
-        if (selection.some((i) => layoutSlides[i].sectionLabel !== label)) {
-            history({ id: "SHOW_LAYOUT", newData: { key: "sectionLabel", data: label, indexes: selection } })
+        if (selection.some((i) => sectionValue(layoutSlides[i], level) !== label)) {
+            history({ id: "SHOW_LAYOUT", newData: { key: sectionKey(level), data: label, indexes: selection } })
         }
         anchor = last = -1
     }
@@ -73,13 +75,21 @@
     // Leave room for two rows of 16:9 titles and their labels at normal zoom.
     $: titleWidth = Math.max(148, (height * 0.24 - 42) * (16 / 9))
     $: detailColumns = $slidesOptions.groupColumns ?? (columns < 4 ? columns : Math.min(columns + 1, 10))
-    $: marks = sectionRuns(
-        current.map((i) => layoutSlides[i].sectionLabel),
-        detailColumns,
-        title + 1
+    // one entry per level of sectionLevels, outermost first
+    $: marks = sectionLevels.map((level) =>
+        sectionRuns(
+            current.map((i) => sectionValue(layoutSlides[i], level)),
+            detailColumns,
+            title + 1
+        )
     )
-    $: liveMark = marks[liveIndex - title]
-    $: marked = editing || marks.some(Boolean)
+    // only the levels in use take height; editing reserves all of them
+    $: rows = marks.map((_, k) => k).filter((k) => editing || marks[k].some(Boolean))
+    $: liveMarks = marks
+        .filter((m) => m.some(Boolean))
+        .map((m) => m[liveIndex - title])
+        .filter(Boolean)
+    $: marked = editing || rows.length > 0
     $: zoomHint = translateText("show.group_zoom", $dictionary)
 
     function zoom(value?: number) {
@@ -126,8 +136,10 @@
     <div class="group-heading">
         <strong>{name === "." ? "" : name}</strong>
         <span>{title + 1} – {current[current.length - 1] + 1}</span>
-        {#if liveMark && !editing}
-            <div class="live-label"><SectionMark label={liveMark.label} compact /></div>
+        {#if liveMarks.length && !editing}
+            <div class="live-label">
+                {#each liveMarks as liveMark, l (l)}<SectionMark mark={liveMark} compact />{/each}
+            </div>
         {/if}
         <GroupDivider {height} {overviewHeight} bind:preview />
         <div class="zoom" title={zoomHint}>
@@ -143,17 +155,23 @@
         {/if}
     </div>
     {#if editing}
-        <SectionToolbar indexes={selection} {selectedLabel} apply={applyLabel} />
+        <SectionToolbar indexes={selection} {selectedLabel} bind:level apply={applyLabel} />
     {/if}
     <div class="detail" bind:this={detail} bind:clientHeight={detailHeight} style="grid-template-columns: repeat({detailColumns}, minmax(0, 1fr));">
         {#each current as i, position (i)}
             {@const slide = layoutSlides[i]}
-            {@const mark = marks[position]}
             {#if show.slides[slide.id]}
                 <div class="tile" data-slide-index={i} aria-current={i === liveIndex ? "true" : undefined}>
                     {#if marked}
-                        <div class="marker">
-                            {#if mark}<SectionMark {...mark} />{/if}
+                        <div class="marker" style="--rows: {rows.length}">
+                            {#each rows as row, r (row)}
+                                {@const band = marks[row][position]}
+                                {#if band}
+                                    <SectionMark mark={band} depth={r} below={rows.length - 1 - r} />
+                                {:else}
+                                    <div class="blank"></div>
+                                {/if}
+                            {/each}
                         </div>
                     {/if}
                     <Slide {showId} {show} slide={show.slides[slide.id]} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={!!activeSlides[i]} {endIndex} columns={detailColumns} icons {altKeyPressed} centerPreview on:click={(e) => !editing && slideClick(e, i)} />
@@ -214,11 +232,12 @@
         padding: 2px;
     }
     .marker {
-        height: 40px;
+        height: calc(var(--rows) * 28px + 12px);
         display: flex;
         flex-direction: column;
-        justify-content: flex-end;
-        padding-bottom: 4px;
+    }
+    .blank {
+        height: 28px;
     }
     .pick {
         position: absolute;
@@ -256,6 +275,8 @@
         container-type: inline-size;
     }
     .live-label {
+        display: flex;
+        gap: 6px;
         min-width: 0;
         max-width: 24%;
     }

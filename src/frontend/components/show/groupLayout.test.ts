@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { groupLayout, sectionRuns } from "./groupLayout"
+import { groupLayout, sectionKey, sectionRuns, sectionValue } from "./groupLayout"
 
 describe("group layout", () => {
     it("keeps slide numbers across repeated groups, disabled slides and standalone titles", () => {
@@ -41,5 +41,16 @@ describe("section markings above the thumbnails", () => {
         for (const columns of [2, 3, 7]) {
             expect(sectionRuns(labels, columns, 10).map((m) => m?.range || "")).toEqual(ranges)
         }
+    })
+})
+
+describe("section labels with several nesting levels", () => {
+    it("keeps one label per level on the layout slide", () => {
+        const slide = { sectionLabel: "verse", sectionLabel_1: "=chorus" }
+        expect(sectionKey(0)).toBe("sectionLabel")
+        expect(sectionKey(1)).toBe("sectionLabel_1")
+        expect(sectionValue(slide, 0)).toBe("verse")
+        expect(sectionValue(slide, 1)).toBe("=chorus")
+        expect(sectionValue(undefined, 1)).toBeUndefined()
     })
 })
