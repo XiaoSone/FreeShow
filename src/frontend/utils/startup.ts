@@ -19,7 +19,7 @@ import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./recei
 import { renderSignatureHook } from "./renderSignature"
 import { destroy, receive, send, setBeforeOutputSend } from "./request"
 import { save, unsavedUpdater } from "./save"
-import { initImeGuards } from "./shortcuts"
+import { initImeGuards, initSectionEditGuard } from "./shortcuts"
 
 let initialized = false
 let startupProfile = ""
@@ -64,6 +64,7 @@ async function startupMain() {
     setLanguage("", true)
     setupMainReceivers()
     initImeGuards()
+    initSectionEditGuard()
     getMainData()
     getStoredData()
 

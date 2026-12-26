@@ -170,6 +170,7 @@ export interface SlidesOptions {
     columns: number
     groupSplit?: number
     groupColumns?: number
+    sectionDensity?: number
     mode: "grid" | "simple" | "groups" | "grouped" | "list" | "lyrics" | "text"
 }
 export interface MediaOptions {

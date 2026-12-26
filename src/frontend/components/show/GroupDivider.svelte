@@ -7,14 +7,24 @@
     export let preview: number | undefined = undefined
 
     let drag: { id: number; y: number; initial: number } | null = null
+    // The last step a key made, until the title grid is seen at that size. Keys that
+    // come faster than the screen follows still step one at a time.
+    let stepped: number | null = null
     const clamp = (value: number) => Math.max(12, Math.min(74, Math.round(value)))
     $: percent = height ? Math.round((100 * overviewHeight) / height) : 48
     $: hint = translateText("show.group_resize", $dictionary)
+    $: if (stepped !== null && Math.abs(percent - stepped) <= 1) stepped = null
 
     function start(event: PointerEvent) {
-        if (event.button !== 0 || drag || !height) return
+        if (event.button !== 0 || !event.isPrimary || drag || !height) return
         const handle = event.currentTarget as HTMLElement
+        // No mousedown follows, so nothing that moves under the pointer once the panes
+        // shift can start a native drag of its own. Click and double click still come.
+        event.preventDefault()
+        // The focus mousedown would have given stays, without scrolling.
+        handle.focus({ preventScroll: true })
         handle.setPointerCapture(event.pointerId)
+        stepped = null
         drag = { id: event.pointerId, y: event.clientY, initial: overviewHeight }
     }
 
@@ -34,11 +44,17 @@
         drag = null
     }
 
+    // The keys of the divider stay here: nothing below it, and no output, sees them.
     function keydown(event: KeyboardEvent) {
         if (!["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return
         event.preventDefault()
         event.stopPropagation()
-        commit(event.key === "Enter" ? undefined : clamp(percent + (event.key === "ArrowUp" ? -5 : 5)))
+        if (event.key === "Enter") {
+            stepped = null
+            return commit()
+        }
+        stepped = clamp((stepped ?? percent) + (event.key === "ArrowDown" ? 5 : -5))
+        commit(stepped)
     }
 </script>
 

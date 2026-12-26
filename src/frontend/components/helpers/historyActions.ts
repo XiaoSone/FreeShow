@@ -858,6 +858,18 @@ function handleShowLayout(obj, data, initializing) {
     }
 
     function updateValues(l: any, currentIndex = -1) {
+        // Apply both ends of a section edit in the same undoable layout change.
+        if (data.sectionEdits) {
+            const edit = data.sectionEdits[currentIndex]
+            if (edit) {
+                for (const [key, value] of Object.entries(edit)) {
+                    if (!/^section(Label(_[0-9]+)?|Anchor|Sources|Styles|PageId|PageTarget|Routes)$/.test(key)) continue
+                    if (value === null) delete l[key]
+                    else l[key] = value
+                }
+            }
+            return l
+        }
         const indexes: number[] = data.indexes || []
         const valueIndex: number = indexes.findIndex((a) => a === currentIndex)
         if (currentIndex >= 0 && indexes.length && valueIndex < 0) return l

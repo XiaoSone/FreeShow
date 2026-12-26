@@ -374,7 +374,13 @@ export interface Recording {
 export interface SlideData {
     id: ID
     sectionLabel?: string // innermost section label
-    sectionLabel_1?: string // section label wrapping the innermost level
+    [key: `sectionLabel_${number}`]: string | undefined
+    sectionAnchor?: string // stable layout occurrence, shared across levels
+    sectionSources?: Record<number, string>
+    sectionStyles?: Record<string, { color: string; pattern: string }> // on the song title
+    sectionPageId?: string // stable identity of this page, the destination of manual page continuations
+    sectionPageTarget?: string // the sectionPageId of the page this page continues to (one outgoing per page)
+    sectionRoutes?: SectionRoute[] // conditional continuations of this page, at most one per required tag; a sectionPageTarget is the default one until it is edited
     disabled?: boolean
     parent?: ID // layout ref
     children?: { [key: string]: any } // layout slide
@@ -415,6 +421,32 @@ export interface SlideData {
     // actions?: {} // to begininng / index, clear (all), start timer, start audio/music ++
     bindings?: string[] // bind slide to an output
     breakDuration?: number // seconds spent on "break" slide (used for countdown display)
+}
+
+// A conditional continuation of one page, kept on its layout entry (sectionRoutes).
+// Pages are named by the identity they carry (sectionPageId), never by position.
+export interface RouteEnding {
+    kind: "page" | "section" | "step" | "manual"
+    page: string // sectionPageId of the selected page or an anchor in the selected band
+    action: "song" | "hold" | "clear" | "linear"
+    level?: number
+    label?: string
+    visit?: number // song-wide occurrence, including visits before the final jump
+}
+
+export interface SectionRoute {
+    ending?: RouteEnding
+    visit?: number // 1-based arrival at this page within this song
+    manual?: boolean // never selected by the next key
+    exit?: "coda" | "hold" | "next" | "linear" | "finish" | "song" | "clear"
+    continuous?: boolean // repeat until the operator chooses to exit
+    id: string
+    to: string // the sectionPageId of the page the route ends on
+    when?: string // the raw tag the route requires, a label of its own page; left out: the default route
+    next?: string // the raw tag entered on the final jump only; left out: the tag is kept
+    sourceLevels?: number[] // the label levels of the page the route leaves from; left out: all of them
+    targetLevels?: number[] // the label levels of the page it lands on; left out: all of them
+    repeat?: { start: string; total: number; levels?: number[] } // back to the page of this sectionPageId for the first total - 1 completions, the first pass counted
 }
 
 export interface SlideAction {

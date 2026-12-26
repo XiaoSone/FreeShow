@@ -30,6 +30,7 @@ import { getAccess } from "./profile"
 import { triggerPopupSubmit } from "./popup"
 import { send } from "./request"
 import { save } from "./save"
+import { initSectionEditKeys, isSectionEditShortcut } from "./sectionEditKeys"
 import { isTypingTarget } from "./shortcutsHelper"
 
 const menus: TopViews[] = ["show", "edit", "stage", "draw", "settings"]
@@ -333,6 +334,16 @@ export function initImeGuards() {
     window.addEventListener("keydown", (e) => (isComposing(e) ? e.stopImmediatePropagation() : null), true)
 }
 
+// Keep the group section editor's keys away from every window listener (see sectionEditKeys.ts)
+export function initSectionEditGuard() {
+    initSectionEditKeys({
+        // popups, menus and quick search keep priority over the editor
+        suspended: () => !!get(activePopup) || get(contextActive) || get(topContextActive) || get(quickSearchActive) || get(guideActive),
+        // only undo, redo and save keep working
+        allowed: (e) => isSectionEditShortcut(getNormalizedKey(e), e)
+    })
+}
+
 // IME candidate window check
 function isComposing(e: KeyboardEvent): boolean {
     // while keyCode is deprecated, "keyCode === 229" is an official exception
@@ -349,6 +360,20 @@ export const previewCtrlShortcuts = {
 }
 
 let lastF2Time = 0
+
+// The route player of the grouped show (PageRoutePlayer.svelte) takes plain arrows at the
+// boundaries of a slide while routes are followed. Each player mounted says whether the key is its
+// own; then the normal next stays away. A player leaves the set when it is destroyed.
+const routeFollowers = new Set<(event: KeyboardEvent) => boolean>()
+
+export function followRoutes(follower: (event: KeyboardEvent) => boolean, on: boolean) {
+    if (on) routeFollowers.add(follower)
+    else routeFollowers.delete(follower)
+}
+
+function followed(e: any) {
+    return routeFollowers.size > 0 && [...routeFollowers].some((follower) => follower(e))
+}
 
 export const previewShortcuts = {
     // presenter controller keys
@@ -408,6 +433,13 @@ export const previewShortcuts = {
         if (e.ctrlKey || e.metaKey) return
         if (!e.preview && (get(activeEdit).items.length || get(activeStage).items.length)) return
 
+        // While routes are followed, a plain press at the end of a slide is the jump of its page, and the key goes no
+        // further. Anything with a modifier (Shift, Alt) stays the normal next, as does every key the player leaves alone.
+        if (!e.altKey && !e.shiftKey && followed(e)) {
+            e.preventDefault?.()
+            return
+        }
+
         // e.preventDefault()
         OutputHelper.advanceOutputs(e)
     },
@@ -415,6 +447,10 @@ export const previewShortcuts = {
         if (e.ctrlKey || e.metaKey) return
         if (!e.preview && (get(activeEdit).items.length || get(activeStage).items.length)) return
 
+        if (!e.altKey && !e.shiftKey && followed(e)) {
+            e.preventDefault?.()
+            return
+        }
         // e.preventDefault()
         OutputHelper.advanceOutputs(e)
     },
